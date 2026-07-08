@@ -1,0 +1,44 @@
+{
+  "project": "Portfolio",
+  "storyId": 823803,
+  "testPlanId": 228291,
+  "testSuiteId": 818764,
+  "configurationName": "Chrome",
+  "areaPath": "Portfolio\\Team Champagne",
+  "iterationPath": "Portfolio\\Team Champagne\\Mobile App Sprint 168",
+  "state": "Design",
+  "testCases": [
+    {
+      "title": "RMD info icon displays next to heading",
+      "tags": "Release 1.19.0; RMD; TC-RMD-POP-01",
+      "steps": [
+        {
+          "action": "Log in as an RMD-eligible participant.",
+          "expectedResult": "User is authenticated."
+        },
+        {
+          "action": "Navigate to More -> Withdrawals.",
+          "expectedResult": "Withdrawals landing screen loads."
+        },
+        {
+          "action": "Locate the Required Minimum Distribution heading.",
+          "expectedResult": "RMD heading is displayed."
+        }
+      ]
+    },
+    {
+      "title": "RMD info popover opens from heading icon",
+      "tags": "Release 1.19.0; RMD; TC-RMD-POP-02",
+      "steps": [
+        {
+          "action": "Open the Withdrawals landing screen on an RMD-eligible account.",
+          "expectedResult": "RMD heading and info icon are visible."
+        },
+        {
+          "action": "Tap the info icon next to the RMD heading.",
+          "expectedResult": "An info popover opens."
+        }
+      ]
+    }
+  ]
+}
