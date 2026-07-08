@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AdoTestCaseMcp.Configuration;
 using AdoTestCaseMcp.Helpers;
 using AdoTestCaseMcp.Models;
@@ -204,6 +205,254 @@ public class AzureDevOpsService
         };
 
         await PostAsync<AdoTestCaseAddResult>(url, body, ct);
+    }
+
+    public async Task<StoryPlanningContext> GetStoryForTestPlanningAsync(int storyId, CancellationToken ct)
+    {
+        var url = BuildUrl($"_apis/wit/workitems/{storyId}");
+        var workItem = await GetAsync<AdoWorkItem>(url, ct);
+        return MapStoryPlanningContext(workItem);
+    }
+
+    public async Task<AdoTestPlan[]> GetTestPlansAsync(string? project, string? nameContains, CancellationToken ct)
+    {
+        var resolvedProject = ResolveProject(project);
+        var all = new List<AdoTestPlan>();
+        string? continuationToken = null;
+
+        do
+        {
+            var queryParams = new Dictionary<string, string>();
+            if (!string.IsNullOrEmpty(continuationToken))
+                queryParams["continuationToken"] = continuationToken;
+
+            var url = BuildUrl($"{resolvedProject}/_apis/testplan/plans", queryParams);
+            using var response = await _httpClient.GetAsync(url, ct);
+            await EnsureSuccessAsync(response);
+            var content = await response.Content.ReadAsStringAsync(ct);
+            var batch = JsonSerializer.Deserialize<AdoTestPlanListResponse>(content, JsonOptions)
+                ?? throw new InvalidOperationException("Failed to deserialize test plans response.");
+
+            all.AddRange(batch.Value);
+            continuationToken = null;
+            if (response.Headers.TryGetValues("x-ms-continuationtoken", out var tokens))
+                continuationToken = tokens.FirstOrDefault();
+        } while (!string.IsNullOrEmpty(continuationToken));
+
+        if (!string.IsNullOrWhiteSpace(nameContains))
+        {
+            all = all
+                .Where(p => p.Name != null && p.Name.Contains(nameContains, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        return all.ToArray();
+    }
+
+    public async Task<AdoTestSuite[]> GetTestSuitesAsync(string? project, int testPlanId, CancellationToken ct)
+    {
+        var resolvedProject = ResolveProject(project);
+        var url = BuildUrl($"{resolvedProject}/_apis/testplan/Plans/{testPlanId}/suites");
+        var response = await GetAsync<AdoTestSuiteListResponse>(url, ct);
+        return response.Value;
+    }
+
+    public async Task<CreateTestSuiteResult> CreateTestSuiteAsync(
+        string? project,
+        CreateTestSuiteRequest request,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name))
+            throw new ArgumentException("Suite name is required.");
+
+        var resolvedProject = ResolveProject(project);
+        var url = BuildUrl($"{resolvedProject}/_apis/testplan/Plans/{request.TestPlanId}/suites");
+        var body = new
+        {
+            suiteType = request.SuiteType,
+            name = request.Name,
+            parentSuite = new { id = request.ParentSuiteId }
+        };
+
+        var created = await PostAsync<AdoTestSuite>(url, body, ct);
+        return new CreateTestSuiteResult
+        {
+            TestSuiteId = created.Id,
+            Name = created.Name ?? request.Name,
+            TestPlanId = request.TestPlanId,
+            ParentSuiteId = request.ParentSuiteId,
+            SuiteType = request.SuiteType,
+            Created = true
+        };
+    }
+
+    public async Task<CreateTestSuiteResult> FindOrCreateTestSuiteAsync(
+        string? project,
+        int testPlanId,
+        int parentSuiteId,
+        string suiteName,
+        bool createIfMissing,
+        CancellationToken ct)
+    {
+        var suites = await GetTestSuitesAsync(project, testPlanId, ct);
+        var existing = suites.FirstOrDefault(s =>
+            string.Equals(s.Name, suiteName, StringComparison.OrdinalIgnoreCase) &&
+            s.ParentSuite?.Id == parentSuiteId);
+
+        if (existing != null)
+        {
+            return new CreateTestSuiteResult
+            {
+                TestSuiteId = existing.Id,
+                Name = existing.Name ?? suiteName,
+                TestPlanId = testPlanId,
+                ParentSuiteId = parentSuiteId,
+                SuiteType = existing.SuiteType ?? "staticTestSuite",
+                Created = false
+            };
+        }
+
+        if (!createIfMissing)
+            throw new InvalidOperationException(
+                $"Test suite '{suiteName}' was not found under parent suite {parentSuiteId}.");
+
+        return await CreateTestSuiteAsync(project, new CreateTestSuiteRequest
+        {
+            Name = suiteName,
+            TestPlanId = testPlanId,
+            ParentSuiteId = parentSuiteId
+        }, ct);
+    }
+
+    public async Task<PublishTestCasesForStoryResult> PublishTestCasesForStoryAsync(
+        string? project,
+        PublishTestCasesForStoryRequest request,
+        CancellationToken ct)
+    {
+        if (request.TestCases.Count == 0)
+            throw new ArgumentException("At least one test case is required.");
+
+        var story = await GetStoryForTestPlanningAsync(request.StoryId, ct);
+        var suite = await ResolveTargetSuiteAsync(project, request, ct);
+        var configurationName = request.ConfigurationName ?? "Chrome";
+        var results = new List<CreateTestCaseResult>();
+
+        foreach (var testCase in request.TestCases)
+        {
+            var createRequest = new CreateTestCaseRequest
+            {
+                Title = testCase.Title,
+                StoryId = testCase.StoryId ?? request.StoryId,
+                TestPlanId = request.TestPlanId,
+                TestSuiteId = suite.TestSuiteId,
+                ConfigurationName = configurationName,
+                AreaPath = story.AreaPath,
+                IterationPath = story.IterationPath,
+                State = request.State ?? "Design",
+                Tags = BuildTestCaseTags(story, testCase.Tags),
+                Steps = testCase.Steps
+            };
+
+            results.Add(await CreateTestCaseAsync(project, createRequest, ct));
+        }
+
+        return new PublishTestCasesForStoryResult
+        {
+            StoryId = request.StoryId,
+            TestPlanId = request.TestPlanId,
+            ParentSuiteId = request.ParentSuiteId,
+            TestSuiteId = suite.TestSuiteId,
+            TestSuiteName = suite.Name,
+            SuiteCreated = suite.Created,
+            Count = results.Count,
+            Results = results
+        };
+    }
+
+    private async Task<CreateTestSuiteResult> ResolveTargetSuiteAsync(
+        string? project,
+        PublishTestCasesForStoryRequest request,
+        CancellationToken ct)
+    {
+        if (request.TestSuiteId.HasValue)
+        {
+            var suites = await GetTestSuitesAsync(project, request.TestPlanId, ct);
+            var existing = suites.FirstOrDefault(s => s.Id == request.TestSuiteId.Value)
+                ?? throw new InvalidOperationException($"Test suite {request.TestSuiteId.Value} was not found.");
+
+            return new CreateTestSuiteResult
+            {
+                TestSuiteId = existing.Id,
+                Name = existing.Name ?? string.Empty,
+                TestPlanId = request.TestPlanId,
+                ParentSuiteId = request.ParentSuiteId,
+                SuiteType = existing.SuiteType ?? "staticTestSuite",
+                Created = false
+            };
+        }
+
+        if (string.IsNullOrWhiteSpace(request.SuiteName))
+            throw new ArgumentException("Either testSuiteId or suiteName must be provided.");
+
+        return await FindOrCreateTestSuiteAsync(
+            project,
+            request.TestPlanId,
+            request.ParentSuiteId,
+            request.SuiteName,
+            request.CreateSuiteIfMissing,
+            ct);
+    }
+
+    private static StoryPlanningContext MapStoryPlanningContext(AdoWorkItem workItem)
+    {
+        return new StoryPlanningContext
+        {
+            Id = workItem.Id,
+            Title = GetFieldString(workItem.Fields, "System.Title") ?? string.Empty,
+            Description = StripHtml(GetFieldString(workItem.Fields, "System.Description")),
+            AcceptanceCriteria = StripHtml(GetFieldString(workItem.Fields, "Microsoft.VSTS.Common.AcceptanceCriteria")),
+            AreaPath = GetFieldString(workItem.Fields, "System.AreaPath"),
+            IterationPath = GetFieldString(workItem.Fields, "System.IterationPath"),
+            Tags = GetFieldString(workItem.Fields, "System.Tags"),
+            State = GetFieldString(workItem.Fields, "System.State"),
+            WorkItemType = GetFieldString(workItem.Fields, "System.WorkItemType")
+        };
+    }
+
+    private static string? GetFieldString(Dictionary<string, object>? fields, string fieldName)
+    {
+        if (fields == null || !fields.TryGetValue(fieldName, out var value) || value == null)
+            return null;
+
+        return value switch
+        {
+            JsonElement element when element.ValueKind == JsonValueKind.String => element.GetString(),
+            JsonElement element => element.ToString(),
+            _ => value.ToString()
+        };
+    }
+
+    private static string? StripHtml(string? html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+            return html;
+
+        var text = Regex.Replace(html, "<br\\s*/?>", "\n", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, "</p\\s*>", "\n", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, "<[^>]+>", string.Empty);
+        text = System.Net.WebUtility.HtmlDecode(text);
+        return Regex.Replace(text, "\\n{2,}", "\n").Trim();
+    }
+
+    private static string? BuildTestCaseTags(StoryPlanningContext story, string? testCaseTags)
+    {
+        var tags = new List<string>();
+        if (!string.IsNullOrWhiteSpace(story.Tags))
+            tags.AddRange(story.Tags.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        if (!string.IsNullOrWhiteSpace(testCaseTags))
+            tags.AddRange(testCaseTags.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+
+        return tags.Count == 0 ? null : string.Join("; ", tags.Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
     private static void AddOptionalField(List<JsonPatchOperation> operations, string path, string? value)

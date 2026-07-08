@@ -168,6 +168,66 @@ public class TestCaseWriteTools
         });
     }
 
+    [McpServerTool(Name = "azure_devops_create_test_suite")]
+    [Description("Create a static test suite under a parent suite in an existing test plan.")]
+    public async Task<string> CreateTestSuite(
+        [Description("Name of the new test suite")] string name,
+        [Description("Test plan ID")] int testPlanId,
+        [Description("Parent suite ID")] int parentSuiteId,
+        [Description("Project name. Uses AZURE_DEVOPS_PROJECT when omitted.")] string? project = null,
+        [Description("Suite type. Defaults to staticTestSuite.")] string? suiteType = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _adoService.CreateTestSuiteAsync(project, new Models.CreateTestSuiteRequest
+        {
+            Name = name,
+            TestPlanId = testPlanId,
+            ParentSuiteId = parentSuiteId,
+            SuiteType = suiteType ?? "staticTestSuite"
+        }, cancellationToken);
+
+        return ResponseHelper.SerializeAndTruncate(result);
+    }
+
+    [McpServerTool(Name = "azure_devops_publish_test_cases_for_story")]
+    [Description("Publish drafted test cases for a story: resolve or create a target suite, create test cases with steps, link them to the story, and add them to the suite.")]
+    public async Task<string> PublishTestCasesForStory(
+        [Description("Story / PBI work item ID")] int storyId,
+        [Description("Test plan ID")] int testPlanId,
+        [Description("Parent suite ID under which the target suite lives or will be created")] int parentSuiteId,
+        [Description("JSON array of test case objects with title, optional tags, and steps")] string testCasesJson,
+        [Description("Existing target suite ID. Use this when the suite already exists.")] int? testSuiteId = null,
+        [Description("Target suite name. Used when testSuiteId is omitted; creates the suite if missing.")] string? suiteName = null,
+        [Description("Create the target suite when suiteName is provided and not found. Defaults to true.")] bool? createSuiteIfMissing = null,
+        [Description("Project name. Uses AZURE_DEVOPS_PROJECT when omitted.")] string? project = null,
+        [Description("Test configuration name. Defaults to Chrome.")] string? configurationName = null,
+        [Description("Initial test case state. Defaults to Design.")] string? state = null,
+        CancellationToken cancellationToken = default)
+    {
+        var testCases = JsonSerializer.Deserialize<List<Models.CreateTestCaseBatchItem>>(
+            testCasesJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new ArgumentException("testCasesJson must be a JSON array of test case objects.");
+
+        if (testCases.Count == 0)
+            throw new ArgumentException("testCasesJson must include at least one test case.");
+
+        var result = await _adoService.PublishTestCasesForStoryAsync(project, new Models.PublishTestCasesForStoryRequest
+        {
+            StoryId = storyId,
+            TestPlanId = testPlanId,
+            ParentSuiteId = parentSuiteId,
+            TestSuiteId = testSuiteId,
+            SuiteName = suiteName,
+            CreateSuiteIfMissing = createSuiteIfMissing ?? true,
+            ConfigurationName = configurationName,
+            State = state,
+            TestCases = testCases
+        }, cancellationToken);
+
+        return ResponseHelper.SerializeAndTruncate(result);
+    }
+
     private static List<TestCaseStepDefinition> ParseSteps(string stepsJson)
     {
         var steps = JsonSerializer.Deserialize<List<TestCaseStepDefinition>>(

@@ -93,3 +93,88 @@ public record CreateTestCaseResult
     public int StepCount { get; set; }
     public string Url { get; set; } = string.Empty;
 }
+
+public record AdoTestPlan(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("areaPath")] string? AreaPath,
+    [property: JsonPropertyName("iteration")] string? Iteration
+);
+
+public record AdoTestPlanListResponse(
+    [property: JsonPropertyName("count")] int Count,
+    [property: JsonPropertyName("value")] AdoTestPlan[] Value
+);
+
+public record AdoTestSuite(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("suiteType")] string? SuiteType,
+    [property: JsonPropertyName("parentSuite")] AdoTestSuiteRef? ParentSuite
+);
+
+public record AdoTestSuiteRef(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("name")] string? Name
+);
+
+public record AdoTestSuiteListResponse(
+    [property: JsonPropertyName("count")] int Count,
+    [property: JsonPropertyName("value")] AdoTestSuite[] Value
+);
+
+public record StoryPlanningContext
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? AcceptanceCriteria { get; set; }
+    public string? AreaPath { get; set; }
+    public string? IterationPath { get; set; }
+    public string? Tags { get; set; }
+    public string? State { get; set; }
+    public string? WorkItemType { get; set; }
+}
+
+public record CreateTestSuiteRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public int TestPlanId { get; set; }
+    public int ParentSuiteId { get; set; }
+    public string SuiteType { get; set; } = "staticTestSuite";
+}
+
+public record CreateTestSuiteResult
+{
+    public int TestSuiteId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int TestPlanId { get; set; }
+    public int ParentSuiteId { get; set; }
+    public string SuiteType { get; set; } = string.Empty;
+    public bool Created { get; set; }
+}
+
+public record PublishTestCasesForStoryRequest
+{
+    public int StoryId { get; set; }
+    public int TestPlanId { get; set; }
+    public int ParentSuiteId { get; set; }
+    public int? TestSuiteId { get; set; }
+    public string? SuiteName { get; set; }
+    public bool CreateSuiteIfMissing { get; set; } = true;
+    public string? ConfigurationName { get; set; }
+    public string? State { get; set; }
+    public List<CreateTestCaseBatchItem> TestCases { get; set; } = [];
+}
+
+public record PublishTestCasesForStoryResult
+{
+    public int StoryId { get; set; }
+    public int TestPlanId { get; set; }
+    public int ParentSuiteId { get; set; }
+    public int TestSuiteId { get; set; }
+    public string? TestSuiteName { get; set; }
+    public bool SuiteCreated { get; set; }
+    public int Count { get; set; }
+    public List<CreateTestCaseResult> Results { get; set; } = [];
+}
