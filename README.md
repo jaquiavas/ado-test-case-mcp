@@ -1,83 +1,97 @@
 # Azure DevOps Test Case MCP
 
-Companion MCP server for QA teams using Cursor. It creates Azure DevOps **Test Cases** with:
+Create Azure DevOps **Test Cases** from Cursor — with steps, story links, and suite placement.
 
-- Action / Expected Result steps in the format ADO Test Plans expect
-- Parent links to stories / PBIs
-- Optional placement into a test suite with a named configuration such as `Chrome`
-- Story-driven test planning: pull acceptance criteria, draft cases, publish into suites
+Built for ReadySave QA: pull a story's acceptance criteria, draft test cases, and publish them into the right test suite.
 
-Use this alongside your existing read-focused `ado-mcp` server, or on its own.
+---
 
-## Why this exists
+## Quick start (for QA)
 
-The base Azure DevOps MCP server can read test plans and suites, but it does not create test cases with steps or add them to suites. This plugin fills that gap using the same ADO REST patterns we validated for ReadySave.
+You do **not** need to be technical. After cloning this repo:
+
+1. Open the repo folder in **Cursor**
+2. Paste this into chat:
+
+   > **Set up ado-test-case-mcp for me. Build it, add it to my mcp.json, and use my existing Azure DevOps token if I already have azure-devops configured.**
+
+3. When the agent finishes, **restart Cursor** (fully quit and reopen)
+4. Try it:
+
+   > **Create test cases for story 823803**
+
+**Full setup details:** [SETUP.md](SETUP.md) (written for Cursor agents to follow step by step)
+
+**Agent note:** When helping with setup, read [AGENTS.md](AGENTS.md) and follow [SETUP.md](SETUP.md).
+
+---
+
+## What it does
+
+- Creates test cases with **Action / Expected Result** steps (ADO-compatible format)
+- Links test cases to stories / PBIs (Parent link)
+- Adds test cases to test suites with a configuration (e.g. Chrome)
+- Pulls acceptance criteria from a story and publishes a full batch
+
+Works alongside the read-focused `ado-mcp` server, or on its own.
+
+---
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- Azure DevOps Personal Access Token with:
-  - **Work Items**: Read & Write
-  - **Test Management**: Read & Write
+| Requirement | Details |
+|---|---|
+| Windows | Setup guide targets `win-x64` |
+| [.NET 10 SDK](https://dotnet.microsoft.com/download) | Required to build the exe (not stored in git) |
+| Cursor | MCP host |
+| Azure DevOps PAT | Work Items + Test Management (Read & Write) |
 
-## Configuration
+See [SETUP.md](SETUP.md) for PAT creation steps.
 
-Set these environment variables:
+---
 
-| Variable | Required | Description |
-|---|---|---|
-| `AZURE_DEVOPS_ORG_URL` | Yes | Organization or collection URL, for example `https://tfs.ascensus.com/tfs/PSG` |
-| `AZURE_DEVOPS_TOKEN` | Yes | Personal Access Token |
-| `AZURE_DEVOPS_PROJECT` | No | Default project when a tool omits `project` |
+## Build (manual, if needed)
 
-Do not commit your PAT to source control.
-
-## Build
-
-```bash
-dotnet build src/AdoTestCaseMcp/AdoTestCaseMcp.csproj
+```powershell
 dotnet publish src/AdoTestCaseMcp/AdoTestCaseMcp.csproj -c Release -r win-x64 -o publish
 ```
 
-## Cursor MCP setup
+Output: `publish/AdoTestCaseMcp.exe`
 
-Add this server next to your existing Azure DevOps MCP entry in `~/.cursor/mcp.json`:
+---
+
+## Cursor MCP config (reference)
+
+The agent will add this to `~/.cursor/mcp.json` (Windows: `C:\Users\<you>\.cursor\mcp.json`):
 
 ```json
-{
-  "mcpServers": {
-    "azure-devops": {
-      "command": "C:\\path\\to\\AdoMcp.exe",
-      "env": {
-        "AZURE_DEVOPS_ORG_URL": "https://tfs.ascensus.com/tfs/PSG",
-        "AZURE_DEVOPS_TOKEN": "your-pat-here",
-        "AZURE_DEVOPS_PROJECT": "Portfolio"
-      }
-    },
-    "azure-devops-test-cases": {
-      "command": "C:\\path\\to\\AdoTestCaseMcp.exe",
-      "env": {
-        "AZURE_DEVOPS_ORG_URL": "https://tfs.ascensus.com/tfs/PSG",
-        "AZURE_DEVOPS_TOKEN": "your-pat-here",
-        "AZURE_DEVOPS_PROJECT": "Portfolio"
-      }
-    }
+"azure-devops-test-cases": {
+  "command": "C:\\path\\to\\ado-test-case-mcp\\publish\\AdoTestCaseMcp.exe",
+  "args": [],
+  "env": {
+    "AZURE_DEVOPS_ORG_URL": "https://tfs.ascensus.com/tfs/PSG",
+    "AZURE_DEVOPS_TOKEN": "your-pat-here",
+    "AZURE_DEVOPS_PROJECT": "Portfolio"
   }
 }
 ```
 
-Restart Cursor after updating MCP settings.
+Use your **actual clone path** and **double backslashes** on Windows. Do not commit your PAT.
 
-## Cursor skill
+---
 
-This repo includes a project skill at [`.cursor/skills/ado-test-case-planning/SKILL.md`](.cursor/skills/ado-test-case-planning/SKILL.md) that teaches agents how to:
+## Cursor skill (test case drafting)
 
-1. Pull a story's acceptance criteria
-2. Draft test case JSON from scenarios
-3. Pick or create the right suite
-4. Publish cases with `azure_devops_publish_test_cases_for_story`
+The repo includes [`.cursor/skills/ado-test-case-planning/SKILL.md`](.cursor/skills/ado-test-case-planning/SKILL.md). It teaches agents how to:
 
-Copy the `.cursor/skills/` folder into your project, or reference it from this repo.
+1. Pull acceptance criteria from a story
+2. Split scenarios into test cases
+3. Pick the right ReadySave suite
+4. Publish with `azure_devops_publish_test_cases_for_story`
+
+No extra install — the skill is in the repo. Cursor picks it up when you work in this project.
+
+---
 
 ## Available tools
 
@@ -85,108 +99,60 @@ Copy the `.cursor/skills/` folder into your project, or reference it from this r
 
 | Tool | Description |
 |---|---|
-| `azure_devops_get_story_for_test_planning` | Get story title, description, acceptance criteria, area, iteration, tags |
-| `azure_devops_test_plans` | List test plans, optionally filter by name |
-| `azure_devops_test_suites` | List all suites in a test plan with parent relationships |
-| `azure_devops_test_configurations` | List test configurations such as Chrome, Android, iOS |
+| `azure_devops_get_story_for_test_planning` | Story title, description, acceptance criteria, area, iteration, tags |
+| `azure_devops_test_plans` | List test plans (optional name filter) |
+| `azure_devops_test_suites` | List suites in a test plan |
+| `azure_devops_test_configurations` | List configurations (Chrome, Android, iOS, etc.) |
 
 ### Write / publish
 
 | Tool | Description |
 |---|---|
-| `azure_devops_create_test_case` | Create one test case with steps, story link, and optional suite placement |
-| `azure_devops_create_test_cases_batch` | Create many test cases from JSON text or a JSON file path |
-| `azure_devops_create_test_suite` | Create a static test suite under a parent suite |
-| `azure_devops_publish_test_cases_for_story` | Orchestrated publish: resolve/create suite, create cases, link to story, add to suite |
+| `azure_devops_create_test_case` | Create one test case with steps and optional suite placement |
+| `azure_devops_create_test_cases_batch` | Create many test cases from JSON or a file path |
+| `azure_devops_create_test_suite` | Create a static suite under a parent suite |
+| `azure_devops_publish_test_cases_for_story` | Full workflow: suite + cases + story links |
 | `azure_devops_update_test_case_steps` | Replace steps on an existing test case |
-| `azure_devops_link_test_case_to_story` | Link an existing test case to a story / PBI |
-| `azure_devops_add_test_case_to_suite` | Add an existing test case to a suite with a configuration |
+| `azure_devops_link_test_case_to_story` | Link a test case to a story |
+| `azure_devops_add_test_case_to_suite` | Add an existing test case to a suite |
 
-## Story-driven workflow
+---
 
-The fastest path from story number to published test cases:
+## Story workflow (example)
 
 ```
 1. azure_devops_get_story_for_test_planning(storyId=823803)
-2. azure_devops_test_suites(testPlanId=228291)          # find target suite
-3. Draft test case JSON from acceptance criteria           # see skill for rules
+2. azure_devops_test_suites(testPlanId=228291)
+3. Draft test cases from acceptance criteria
 4. azure_devops_publish_test_cases_for_story(
      storyId=823803,
      testPlanId=228291,
      parentSuiteId=818760,
-     testSuiteId=818764,                                  # or suiteName to create
+     testSuiteId=818764,
      testCasesJson="[{ title, tags, steps }, ...]"
    )
 ```
 
-See [`examples/publish-for-story-test-cases.json`](examples/publish-for-story-test-cases.json) for the `testCasesJson` array format.
+Example JSON: [`examples/publish-for-story-test-cases.json`](examples/publish-for-story-test-cases.json)
 
-## Single test case example
-
-Ask Cursor to call `azure_devops_create_test_case` with:
-
-```json
-{
-  "title": "RMD info icon displays next to heading",
-  "project": "Portfolio",
-  "storyId": 823803,
-  "testPlanId": 228291,
-  "testSuiteId": 818764,
-  "configurationName": "Chrome",
-  "areaPath": "Portfolio\\Team Champagne",
-  "iterationPath": "Portfolio\\Team Champagne\\Mobile App Sprint 168",
-  "state": "Design",
-  "tags": "Release 1.19.0; RMD; TC-RMD-POP-01",
-  "stepsJson": "[{\"action\":\"Log in as an RMD-eligible participant.\",\"expectedResult\":\"User is authenticated.\"},{\"action\":\"Navigate to More -> Withdrawals.\",\"expectedResult\":\"Withdrawals landing screen loads.\"}]"
-}
-```
-
-## Batch JSON format
-
-See [`examples/ready-save-rmd-popover-batch.json`](examples/ready-save-rmd-popover-batch.json).
-
-```json
-{
-  "project": "Portfolio",
-  "storyId": 823803,
-  "testPlanId": 228291,
-  "testSuiteId": 818764,
-  "configurationName": "Chrome",
-  "areaPath": "Portfolio\\Team Champagne",
-  "iterationPath": "Portfolio\\Team Champagne\\Mobile App Sprint 168",
-  "state": "Design",
-  "testCases": [
-    {
-      "title": "Example test case",
-      "tags": "RMD; TC-EXAMPLE-01",
-      "steps": [
-        {
-          "action": "Perform an action.",
-          "expectedResult": "Observe the expected result."
-        }
-      ]
-    }
-  ]
-}
-```
-
-Pass either the JSON string or an absolute file path to `azure_devops_create_test_cases_batch`.
+---
 
 ## ReadySave conventions
 
-This plugin follows the ReadySave QA patterns we validated:
+- Test plan: **ReadySave Mobile App** (228291)
+- Default configuration: **Chrome** (ID 22)
+- Story link: Parent (`Hierarchy-Reverse`)
+- Initial state: **Design**
 
-- Steps are stored as ADO `ValidateStep` rows with encoded HTML in `Microsoft.VSTS.TCM.Steps`
-- Story traceability uses the `Parent` link (`Hierarchy-Reverse`) on the test case
-- Suite membership uses `POST /testplan/Plans/{planId}/Suites/{suiteId}/TestCase` with a `configurationId`
-- Default test plan: ReadySave Mobile App (228291)
-- Default configuration: Chrome (ID 22)
+---
 
 ## Limitations
 
-- Does not create top-level test plans (use existing plans)
-- Creates static test suites only (not requirement-based or query-based suites)
-- Does not add formal `Tested By` links; it uses the Parent link pattern already used in ReadySave suites
+- Does not create top-level test plans
+- Static test suites only
+- Uses Parent links (not formal Tested By links)
+
+---
 
 ## License
 
