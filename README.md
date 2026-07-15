@@ -146,6 +146,22 @@ Example JSON: [`examples/publish-for-story-test-cases.json`](examples/publish-fo
 
 ---
 
+## Troubleshooting
+
+### Steps look empty in Azure DevOps Test Plans
+
+Test case steps must be stored with **HTML-encoded** tags inside each `parameterizedString`
+(`&lt;DIV&gt;&lt;P&gt;...&lt;/P&gt;&lt;/DIV&gt;`), not raw `<DIV><P>...</P></DIV>`.
+This server handles that encoding automatically when you create or update test cases.
+
+After pulling a fix for step encoding, rebuild and restart Cursor:
+
+```powershell
+dotnet publish src/AdoTestCaseMcp/AdoTestCaseMcp.csproj -c Release -r win-x64 -o publish
+```
+
+---
+
 ## Limitations
 
 - Does not create top-level test plans

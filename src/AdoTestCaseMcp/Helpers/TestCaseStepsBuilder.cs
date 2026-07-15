@@ -34,11 +34,14 @@ public static class TestCaseStepsBuilder
         return $"<steps id=\"0\" last=\"{last}\">{builder}</steps>";
     }
 
+    // ADO Test Plans expect HTML tags inside parameterizedString to be entity-encoded
+    // (e.g. &lt;DIV&gt;), not raw markup (<DIV>). Raw tags store in the API but render
+    // as empty steps in the Test Plans UI.
     private static string FormatAction(string text) =>
-        $"<DIV><DIV><P>{EncodeText(text)}</P></DIV></DIV>";
+        $"&lt;DIV&gt;&lt;DIV&gt;&lt;P&gt;{EncodeText(text)}&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;";
 
     private static string FormatExpected(string text) =>
-        $"<DIV><P>{EncodeText(text)}</P></DIV>";
+        $"&lt;DIV&gt;&lt;P&gt;{EncodeText(text)}&lt;/P&gt;&lt;/DIV&gt;";
 
     private static string EncodeText(string text)
     {
