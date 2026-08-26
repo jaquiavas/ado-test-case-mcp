@@ -113,9 +113,15 @@ Rules:
 - Keep existing `mcpServers` entries intact.
 - Validate JSON after editing (no trailing commas).
 
-### Step 6 — Optional: companion read server
+### Step 6 — Optional: companion MCP servers
 
-This repo can work **on its own** for test case creation. Many teams also use the separate `ado-mcp` read server for browsing work items. If the user already has `azure-devops` configured, leave it as-is. Do not require it for setup.
+This repo can work **on its own** for test case creation. Many teams also use:
+
+- The separate `azure-devops` read server for browsing work items
+- **SharePoint** MCP — content/spec pages and `Test data for {FEATURE} - QA` users during drafting
+- **Figma** MCP — mockups linked from the story description
+
+If those are already in `mcp.json`, leave them as-is. Do not require them for setup. Story comments for recommended test users use the existing **Work Items (Read & Write)** PAT scope (no new scopes).
 
 ### Step 7 — Tell the user to restart Cursor
 

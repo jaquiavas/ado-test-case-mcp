@@ -180,6 +180,61 @@ public class AzureDevOpsService
         await UpdateWorkItemAsync(testCaseId, operations, ct);
     }
 
+    public async Task<AddWorkItemCommentResult> AddWorkItemCommentAsync(
+        string? project,
+        int workItemId,
+        string text,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            throw new ArgumentException("Comment text is required.");
+
+        var resolvedProject = ResolveProject(project);
+
+        try
+        {
+            var url = BuildUrl(
+                $"{resolvedProject}/_apis/wit/workItems/{workItemId}/comments",
+                new Dictionary<string, string>
+                {
+                    ["format"] = "markdown",
+                    ["api-version"] = "7.1-preview.4"
+                });
+
+            var comment = await PostAsync<AdoWorkItemCommentResponse>(url, new { text }, ct);
+            return new AddWorkItemCommentResult
+            {
+                WorkItemId = workItemId,
+                CommentId = comment.Id,
+                Text = comment.Text ?? text,
+                Added = true,
+                Method = "comments-api",
+                Url = comment.Url ?? BuildWorkItemUrl(workItemId)
+            };
+        }
+        catch (InvalidOperationException ex) when (
+            ex.Message.Contains(" 404 ", StringComparison.Ordinal) ||
+            ex.Message.Contains(" 501 ", StringComparison.Ordinal) ||
+            ex.Message.Contains("Not Found", StringComparison.OrdinalIgnoreCase) ||
+            ex.Message.Contains("Not Implemented", StringComparison.OrdinalIgnoreCase))
+        {
+            // Older Azure DevOps Server / TFS: Discussion via System.History
+            await UpdateWorkItemAsync(workItemId, new[]
+            {
+                new JsonPatchOperation("add", "/fields/System.History", text)
+            }, ct);
+
+            return new AddWorkItemCommentResult
+            {
+                WorkItemId = workItemId,
+                Text = text,
+                Added = true,
+                Method = "system-history",
+                Url = BuildWorkItemUrl(workItemId)
+            };
+        }
+    }
+
     public async Task AddTestCaseToSuiteAsync(
         string? project,
         int testPlanId,

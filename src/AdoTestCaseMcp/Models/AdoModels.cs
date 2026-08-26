@@ -178,3 +178,19 @@ public record PublishTestCasesForStoryResult
     public int Count { get; set; }
     public List<CreateTestCaseResult> Results { get; set; } = [];
 }
+
+public record AdoWorkItemCommentResponse(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("text")] string? Text,
+    [property: JsonPropertyName("url")] string? Url
+);
+
+public record AddWorkItemCommentResult
+{
+    public int WorkItemId { get; set; }
+    public int? CommentId { get; set; }
+    public string Text { get; set; } = string.Empty;
+    public bool Added { get; set; }
+    public string Method { get; set; } = string.Empty;
+    public string? Url { get; set; }
+}

@@ -85,11 +85,13 @@ Use your **actual clone path** and **double backslashes** on Windows. Do not com
 The repo includes [`.cursor/skills/ado-test-case-planning/SKILL.md`](.cursor/skills/ado-test-case-planning/SKILL.md). It teaches agents how to:
 
 1. Pull acceptance criteria from a story
-2. Split scenarios into test cases
-3. Pick the right ReadySave suite
-4. Publish with `azure_devops_publish_test_cases_for_story`
+2. Optionally enrich from **SharePoint** (content pages + QA test users) and **Figma** (mockups) when those MCP servers are configured
+3. Split scenarios into test cases
+4. Pick the right ReadySave suite
+5. Publish with `azure_devops_publish_test_cases_for_story`
+6. Comment on the story with recommended test users (username + scenario only)
 
-No extra install — the skill is in the repo. Cursor picks it up when you work in this project.
+No extra install for the skill — it is in the repo. SharePoint and Figma are optional companion MCPs; without them, drafting still works from acceptance criteria alone.
 
 ---
 
@@ -115,6 +117,7 @@ No extra install — the skill is in the repo. Cursor picks it up when you work 
 | `azure_devops_update_test_case_steps` | Replace steps on an existing test case |
 | `azure_devops_link_test_case_to_story` | Link a test case to a story |
 | `azure_devops_add_test_case_to_suite` | Add an existing test case to a suite |
+| `azure_devops_add_work_item_comment` | Add a discussion comment on a story (e.g. recommended QA test users) |
 
 ---
 
@@ -122,15 +125,17 @@ No extra install — the skill is in the repo. Cursor picks it up when you work 
 
 ```
 1. azure_devops_get_story_for_test_planning(storyId=823803)
-2. azure_devops_test_suites(testPlanId=228291)
-3. Draft test cases from acceptance criteria
-4. azure_devops_publish_test_cases_for_story(
+2. Optional: SharePoint content + QA test users; Figma screenshot from story links
+3. azure_devops_test_suites(testPlanId=228291)
+4. Draft test cases from acceptance criteria (+ enrichment)
+5. azure_devops_publish_test_cases_for_story(
      storyId=823803,
      testPlanId=228291,
      parentSuiteId=818760,
      testSuiteId=818764,
      testCasesJson="[{ title, tags, steps }, ...]"
    )
+6. azure_devops_add_work_item_comment(workItemId=823803, text="## Recommended QA test users ...")
 ```
 
 Example JSON: [`examples/publish-for-story-test-cases.json`](examples/publish-for-story-test-cases.json)

@@ -140,6 +140,18 @@ public class TestCaseWriteTools
         });
     }
 
+    [McpServerTool(Name = "azure_devops_add_work_item_comment")]
+    [Description("Add a discussion comment on a work item (story / PBI). Use for QA test-user notes after publishing test cases. Prefer username + scenario description; do not include passwords or SSNs.")]
+    public async Task<string> AddWorkItemComment(
+        [Description("Work item ID to comment on")] int workItemId,
+        [Description("Comment text (markdown supported when Comments API is available)")] string text,
+        [Description("Project name. Uses AZURE_DEVOPS_PROJECT when omitted.")] string? project = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _adoService.AddWorkItemCommentAsync(project, workItemId, text, cancellationToken);
+        return ResponseHelper.SerializeAndTruncate(result);
+    }
+
     [McpServerTool(Name = "azure_devops_add_test_case_to_suite")]
     [Description("Add an existing test case to a test suite with a named configuration.")]
     public async Task<string> AddTestCaseToSuite(
